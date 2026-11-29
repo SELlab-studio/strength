@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>강점 탐험</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+<style>
+/* 배치: 휴대폰 한 손 조작용 한 열. 위에는 여섯 정거장 길, 가운데 문항 한 장, 그 아래 큰 버튼.
+   판마다 색이 바뀐다. 한 가지 밝은 화면만 쓴다. */
+:root{
+  color-scheme: light;
+  --ink:#1e2440; --ink2:#565c78; --line:#d5dbea; --bg:#eef2f9; --surface:#ffffff;
+  --brand:#5b2d9e; --brand-soft:#ece4f8;
+  --rc:#5b2d9e; --rcs:#ece4f8;
+  --font-display:'Jua','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;
+  --font-body:'Gowun Dodum','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;
+}
+body[data-r="1"]{--rc:#0f7f70;--rcs:#dcf2ee}
+body[data-r="2"]{--rc:#b85c00;--rcs:#fdead3}
+body[data-r="3"]{--rc:#5a48c9;--rcs:#e7e3fa}
+body[data-r="4"]{--rc:#c22f63;--rcs:#fbe0ea}
+body[data-r="5"]{--rc:#5b2d9e;--rcs:#ece4f8}
+body[data-r="6"]{--rc:#1d5db8;--rcs:#dfeafb}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.55;-webkit-text-size-adjust:100%;word-break:keep-all;overflow-wrap:anywhere}
+button,input,textarea{font:inherit;color:inherit}
+#app{max-width:540px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;background:var(--bg)}
+h1,h2,h3{font-family:var(--font-display);font-weight:400;margin:0;text-wrap:balance;line-height:1.25}
+p{margin:0}
+
+/* 위쪽 길 */
+.top{background:var(--rcs);padding:12px 16px 14px;display:flex;flex-direction:column;gap:10px;transition:background .25s}
+.top-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.brand{font-family:var(--font-display);font-size:18px;color:var(--rc)}
+.where{font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.trail{display:flex;align-items:center;gap:0;list-style:none;margin:0;padding:0}
+.trail li{flex:1;display:flex;align-items:center}
+.trail li:last-child{flex:0}
+.stop{width:14px;height:14px;border-radius:50%;border:2px solid var(--rc);background:var(--surface);flex:none}
+.stop.done{background:var(--rc)}
+.stop.now{width:20px;height:20px;border-width:5px;background:var(--surface)}
+.seg{flex:1;height:2px;background:var(--rc);opacity:.3}
+.seg.done{opacity:1}
+
+/* 가운데 */
+.view{flex:1;padding:20px 16px 28px;display:flex;flex-direction:column;gap:16px;animation:in .2s ease-out}
+@keyframes in{from{opacity:.4;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.view{animation:none}*{transition:none!important}}
+.eyebrow{font-size:14px;color:var(--rc);font-weight:700;letter-spacing:.02em}
+.lead{font-size:19px}
+.muted{color:var(--ink2);font-size:15px}
+.ask{font-size:15px;color:var(--rc);font-weight:700}
+
+.sheet{background:var(--surface);border-radius:18px;padding:22px 20px;border:1px solid var(--line)}
+.item-text{font-size:22px;line-height:1.5;font-weight:700}
+.scene-tag{display:inline-block;font-family:var(--font-display);font-size:14px;color:#fff;background:var(--rc);border-radius:6px;padding:2px 10px;margin-bottom:10px}
+.friend{display:flex;gap:14px;align-items:flex-start}
+.avatar{flex:none;width:52px;height:52px;border-radius:50%;background:var(--rcs);position:relative;overflow:hidden;border:2px solid var(--rc)}
+.avatar::before{content:"";position:absolute;left:50%;top:10px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--rc)}
+.avatar::after{content:"";position:absolute;left:50%;top:32px;width:36px;height:30px;margin-left:-18px;border-radius:18px 18px 0 0;background:var(--rc)}
+
+.choices{display:flex;flex-direction:column;gap:10px}
+.choice{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:12px 16px;text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:14px;cursor:pointer;font-size:18px;font-weight:700;transition:background .12s,border-color .12s,color .12s,opacity .12s}
+@media (hover:hover){.choice:hover{border-color:var(--rc)}}
+.choice:focus-visible,.btn:focus-visible,.pickcard:focus-visible,.chip:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--rc);outline-offset:2px}
+.choice.on{background:var(--rc);border-color:var(--rc);color:#fff}
+.choices.locked .choice:not(.on){opacity:.45}
+.meter{flex:none;display:flex;gap:3px;align-items:flex-end;height:22px}
+.meter i{width:6px;border-radius:2px;background:var(--line)}
+.meter i:nth-child(1){height:7px}.meter i:nth-child(2){height:12px}.meter i:nth-child(3){height:17px}.meter i:nth-child(4){height:22px}
+.meter i.f{background:var(--rc)}
+.choice.on .meter i{background:rgba(255,255,255,.4)}
+.choice.on .meter i.f{background:#fff}
+.duel{display:flex;flex-direction:column;gap:10px}
+.duel .choice{min-height:96px;justify-content:center;text-align:center;font-size:21px;line-height:1.4}
+.or{text-align:center;font-family:var(--font-display);color:var(--ink2);font-size:15px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:12px 22px;border-radius:14px;border:2px solid var(--rc);background:var(--rc);color:#fff;font-family:var(--font-display);font-size:19px;cursor:pointer;text-decoration:none}
+.btn[disabled]{opacity:.4;cursor:default}
+.btn.ghost{background:transparent;color:var(--rc)}
+.btn.plain{background:transparent;border-color:transparent;color:var(--ink2);font-family:var(--font-body);font-size:16px;min-height:44px;padding:8px 10px;text-decoration:underline}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.spread{justify-content:space-between}
+.grow{flex:1}
+.stack{display:flex;flex-direction:column;gap:10px}
+
+/* 시작 화면 */
+.hero h1{font-size:46px;color:var(--brand)}
+.facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.facts li{padding-left:18px;position:relative}
+.facts li::before{content:"";position:absolute;left:0;top:.62em;width:8px;height:8px;border-radius:50%;background:var(--brand)}
+.route{display:grid;grid-template-columns:1fr 1fr;gap:8px;list-style:none;margin:0;padding:0}
+.route li{border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.35}
+.route b{display:block;font-family:var(--font-display);font-weight:400;font-size:17px}
+.route li:nth-child(1){background:#dcf2ee;color:#0b5c51}.route li:nth-child(2){background:#fdead3;color:#8a4500}
+.route li:nth-child(3){background:#e7e3fa;color:#40329b}.route li:nth-child(4){background:#fbe0ea;color:#96204a}
+label.field{display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--ink2)}
+input[type=text],input[type=email],textarea{width:100%;border:2px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface);font-size:17px;color:var(--ink)}
+textarea{resize:vertical;min-height:64px;line-height:1.5}
+
+/* 판 안내 */
+.round-no{font-family:var(--font-display);font-size:64px;line-height:1;color:var(--rc)}
+.round-name{font-size:30px}
+.done-note{font-size:15px;color:var(--ink2)}
+
+/* 강점 고르기 */
+.pickcard{display:block;width:100%;text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:14px 16px 14px 52px;position:relative;cursor:pointer}
+.pickcard::before{content:"";position:absolute;left:16px;top:16px;width:24px;height:24px;border-radius:8px;border:2px solid var(--line);background:var(--surface)}
+.pickcard[aria-pressed="true"]{border-color:var(--rc);background:var(--rcs)}
+.pickcard[aria-pressed="true"]::before{background:var(--rc);border-color:var(--rc)}
+.pickcard[aria-pressed="true"]::after{content:"";position:absolute;left:24px;top:20px;width:7px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.pickcard .nm{font-family:var(--font-display);font-size:22px;display:block}
+.pickcard .df{display:block}
+.pickcard .ev{display:block;font-size:14px;color:var(--ink2);margin-top:4px}
+.notice{background:#fff7e0;border:1px solid #ecd58a;border-radius:12px;padding:12px 14px;font-size:15px}
+details.more{border-top:1px dashed var(--line);padding-top:12px}
+details.more>summary,details.card>summary{cursor:pointer;list-style:none}
+details.more>summary::-webkit-details-marker,details.card>summary::-webkit-details-marker{display:none}
+details.more>summary{font-family:var(--font-display);font-size:18px;color:var(--rc);padding:8px 0}
+details.more>summary::after{content:" ＋"}
+details.more[open]>summary::after{content:" －"}
+.sticky{position:sticky;bottom:0;background:linear-gradient(to top,var(--bg) 72%,rgba(238,242,249,0));padding:18px 0 6px;display:flex;gap:12px;align-items:center}
+.count{font-size:15px;color:var(--ink2);font-variant-numeric:tabular-nums}
+
+/* 내 강점 · 친구가 본 강점 */
+.block{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--rc);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.block .nm{font-family:var(--font-display);font-size:23px}
+.quote{font-family:var(--font-display);font-size:21px;background:var(--surface);border-radius:14px;padding:16px;border:2px dashed var(--rc);text-align:center}
+.step{font-family:var(--font-display);font-size:16px;color:var(--rc)}
+details.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+details.card summary b{font-family:var(--font-display);font-weight:400;font-size:19px;margin-right:8px}
+details.card ul{margin:8px 0 2px;padding-left:20px;color:var(--ink2);font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:46px;padding:8px 16px;border-radius:24px;border:2px solid var(--line);background:var(--surface);font-family:var(--font-display);font-size:18px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--rc);border-color:var(--rc);color:#fff}
+
+/* 카드 */
+.final{background:var(--surface);border-radius:18px;border:1px solid var(--line);overflow:hidden}
+.final-head{background:var(--brand);color:#fff;padding:18px 20px}
+.final-head h2{font-size:28px}
+.final-head p{font-size:14px;opacity:.85}
+.final-sec{padding:16px 20px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.final-sec h3{font-size:19px;color:var(--brand)}
+.final-sec dl{margin:0;display:flex;flex-direction:column;gap:10px}
+.final-sec dt{font-family:var(--font-display);font-size:20px}
+.final-sec dd{margin:0;color:var(--ink2);font-size:15px}
+.final-sec dd.said{color:var(--ink);font-size:16px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-family:var(--font-display);font-size:15px;border-radius:16px;padding:2px 12px;background:var(--brand-soft);color:var(--brand)}
+.status{min-height:1.5em;font-size:15px;color:var(--brand)}
+.preview{max-width:100%;border:1px solid var(--line);border-radius:10px}
+.foot{font-size:13px;color:var(--ink2);text-align:center;padding:4px 16px 20px}
+
+/* 확인 창 */
+.veil{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(30,36,64,.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.dialog{background:var(--surface);border-radius:18px;padding:22px 20px;max-width:380px;width:100%;display:flex;flex-direction:column;gap:14px}
+.dialog h2{font-size:22px}
+</style>
+</head>
+<body data-r="0">
+<div id="app"></div>
+<script>
+(function(){
+'use strict';
+var D = {"strengths":[{"id":"끈기","family":"해내는 힘","def":"잘 안 돼도 끝까지 해 보는 힘","looks":["안 풀려도 다시 해 본다","시작한 일은 끝을 본다","매일 조금씩 꾸준히 한다"],"scene":"그만두고 싶었지만 끝까지 한 일은 무엇인가요?"},{"id":"신중함","family":"해내는 힘","def":"미리 살피고 꼼꼼히 챙기는 힘","looks":["하기 전에 순서를 정한다","하나하나 확인한다","서두르기보다 따져 본다"],"scene":"미리 챙겨 둔 덕분에 일이 잘 풀린 때는 언제인가요?"},{"id":"믿음직함","family":"해내는 힘","def":"약속을 지키고 맡은 일을 해내는 힘","looks":["자기가 한 말은 지킨다","맡은 역할은 끝까지 한다","비밀과 부탁을 지켜 준다"],"scene":"귀찮거나 힘들어도 약속을 지킨 때는 언제인가요?"},{"id":"호기심","family":"생각하는 힘","def":"궁금해하고 알아보는 힘","looks":["궁금하면 바로 찾아본다","처음 보는 것에 눈이 간다","새로 알게 되면 신이 난다"],"scene":"궁금해서 끝까지 파고든 것은 무엇인가요?"},{"id":"창의력","family":"생각하는 힘","def":"새로운 방법을 떠올리는 힘","looks":["남과 다른 방법을 찾는다","엉뚱한 생각을 자주 한다","내 방식으로 바꿔 본다"],"scene":"내 아이디어로 무언가를 다르게 해 본 때는 언제인가요?"},{"id":"미래 준비","family":"생각하는 힘","def":"앞날을 기대하고 그려 보는 힘","looks":["하고 싶은 일을 자주 떠올린다","힘들어도 나아질 거라 믿는다","목표를 정하고 준비한다"],"scene":"나중을 생각해서 지금 해 둔 일은 무엇인가요?"},{"id":"배려","family":"함께하는 힘","def":"다른 사람의 마음을 살피고 돕는 힘","looks":["힘들어 보이는 사람을 돕는다","고민을 잘 들어 준다","돕고 나면 기분이 좋다"],"scene":"누군가를 챙기거나 도운 때는 언제인가요?"},{"id":"친화력","family":"함께하는 힘","def":"사람들과 쉽게 가까워지는 힘","looks":["먼저 말을 건다","처음 만난 사람과도 금방 이야기한다","어느 무리에서도 잘 섞인다"],"scene":"낯선 사람과 금방 가까워진 때는 언제인가요?"},{"id":"리더십","family":"함께하는 힘","def":"사람들을 모으고 방향을 잡는 힘","looks":["의견을 모아 정리한다","할 일과 역할을 나눈다","같이 하자고 사람들을 모은다"],"scene":"여럿이 하는 일에서 내가 나서서 정리한 때는 언제인가요?"},{"id":"용기","family":"나서는 힘","def":"떨려도 말하고 나서는 힘","looks":["눈치가 보여도 내 생각을 말한다","해 보지 않은 일에 나선다","모르는 것은 손 들고 묻는다"],"scene":"떨렸지만 말하거나 나선 때는 언제인가요?"},{"id":"유머","family":"나서는 힘","def":"웃음으로 분위기를 바꾸는 힘","looks":["사람들을 웃게 만든다","가라앉은 분위기를 풀어 준다","농담과 장난을 즐긴다"],"scene":"내 말이나 행동으로 분위기가 풀린 때는 언제인가요?"},{"id":"신체(예술)","family":"나서는 힘","def":"몸을 움직이고 손으로 만드는 힘","looks":["몸 쓰는 활동을 즐긴다","손으로 만들고 그리고 고친다","직접 해 보면서 익힌다"],"scene":"몸이나 손을 써서 무언가를 해낸 때는 언제인가요?"}],"F":[{"id":"F01","s":"끈기","text":"잘 안 되는 일도 될 때까지 다시 해 봤다."},{"id":"F02","s":"신중함","text":"일을 시작하기 전에 순서부터 정했다."},{"id":"F03","s":"믿음직함","text":"하기로 한 약속은 귀찮아도 지켰다."},{"id":"F04","s":"호기심","text":"궁금한 것이 생기면 바로 찾아봤다."},{"id":"F05","s":"창의력","text":"남들과 다른 방법을 떠올려서 해 봤다."},{"id":"F06","s":"미래 준비","text":"나중에 하고 싶은 일을 떠올려 봤다."},{"id":"F07","s":"배려","text":"힘들어 보이는 사람을 도와줬다."},{"id":"F08","s":"친화력","text":"잘 모르는 사람과도 편하게 이야기했다."},{"id":"F09","s":"리더십","text":"여럿이 할 때 내가 나서서 의견을 모았다."},{"id":"F10","s":"용기","text":"눈치가 보여도 내 생각을 말했다."},{"id":"F11","s":"유머","text":"내 말이나 행동으로 사람들을 웃게 했다."},{"id":"F12","s":"신체(예술)","text":"운동, 춤, 만들기 같은 활동을 스스로 찾아서 했다."}],"P":[{"id":"P01","s":"끈기","text":"이 친구는 한번 시작한 일은 끝을 본다. 오래 걸려도 계속 붙들고 있다.","fb":"한번 시작한 일은 끝을 본다"},{"id":"P02","s":"신중함","text":"이 친구는 하기 전에 먼저 살펴본다. 하나하나 확인해야 마음이 놓인다.","fb":"하기 전에 먼저 살펴본다"},{"id":"P03","s":"믿음직함","text":"이 친구는 자기가 한 말은 지킨다. 친구들이 비밀이나 부탁을 믿고 맡긴다.","fb":"자기가 한 말은 지킨다"},{"id":"P04","s":"호기심","text":"이 친구는 처음 보는 것에 눈이 간다. 새로운 것을 알게 되면 신이 난다.","fb":"처음 보는 것에 눈이 간다"},{"id":"P05","s":"창의력","text":"이 친구는 엉뚱한 생각을 자주 한다. 새로운 방법을 떠올리는 일이 재미있다.","fb":"엉뚱한 생각을 자주 한다"},{"id":"P06","s":"미래 준비","text":"이 친구는 앞날을 자주 그려 본다. 지금 힘들어도 나아질 거라고 믿는다.","fb":"앞날을 자주 그려 본다"},{"id":"P07","s":"배려","text":"이 친구는 누가 힘들어하면 먼저 챙긴다. 남을 돕고 나면 기분이 좋다.","fb":"누가 힘들어하면 먼저 챙긴다"},{"id":"P08","s":"친화력","text":"이 친구는 어느 무리에 가도 금방 섞인다. 처음 만난 사람과도 쉽게 친해진다.","fb":"어느 무리에 가도 금방 섞인다"},{"id":"P09","s":"리더십","text":"이 친구는 여럿이 있을 때 방향을 잡아 준다. 사람들을 모아 함께 하게 만든다.","fb":"여럿이 있을 때 방향을 잡아 준다"},{"id":"P10","s":"용기","text":"이 친구는 해 보지 않은 일에도 나선다. 떨려도 할 말은 한다.","fb":"해 보지 않은 일에도 나선다"},{"id":"P11","s":"유머","text":"이 친구가 있으면 분위기가 밝아진다. 사람들을 웃기는 일이 즐겁다.","fb":"함께 있으면 분위기가 밝아진다"},{"id":"P12","s":"신체(예술)","text":"이 친구는 몸을 움직이는 활동을 좋아한다. 손으로 직접 만들거나 해 보는 것이 편하다.","fb":"몸을 움직이는 활동을 좋아한다"}],"S":[{"id":"S1","scene":"모둠 발표가 사흘 남았는데 준비가 막혔다. 다들 지쳐 있다.","short":"모둠 발표 준비가 막혔을 때","opts":[{"s":"끈기","text":"될 때까지 자료를 더 찾아본다."},{"s":"창의력","text":"발표 방식을 새롭게 바꿔 보자고 한다."},{"s":"리더십","text":"할 일을 나누고 언제까지 할지 정한다."},{"s":"유머","text":"웃긴 말로 분위기부터 살린다."}]},{"id":"S2","scene":"수업 중 설명이 이해되지 않는다. 다른 친구들도 모르는 눈치다.","short":"수업 설명이 이해되지 않았을 때","opts":[{"s":"신중함","text":"어디서부터 이해가 되지 않는지 차근차근 살펴본다."},{"s":"호기심","text":"왜 그렇게 되는지 궁금해서 더 찾아본다."},{"s":"배려","text":"헤매는 옆 친구를 챙겨 같이 본다."},{"s":"신체(예술)","text":"그림을 그리거나 직접 해 보면서 이해해 본다."}]},{"id":"S3","scene":"우리 반에 전학생이 왔다. 쉬는 시간에 혼자 앉아 있다.","short":"전학생이 혼자 앉아 있을 때","opts":[{"s":"믿음직함","text":"점심을 같이 먹자고 약속하고 꼭 지킨다."},{"s":"호기심","text":"어디서 왔는지, 무엇을 좋아하는지 궁금해서 물어본다."},{"s":"친화력","text":"먼저 말을 걸고 친구들에게 소개한다."},{"s":"유머","text":"웃긴 이야기로 어색함을 풀어 준다."}]},{"id":"S4","scene":"우리 반이 학교 축제에서 부스를 맡았다.","short":"우리 반이 축제 부스를 맡았을 때","opts":[{"s":"믿음직함","text":"내가 맡은 시간과 역할을 끝까지 지킨다."},{"s":"창의력","text":"다른 반에 없는 아이디어를 낸다."},{"s":"배려","text":"일이 몰려 힘든 친구를 거들어 준다."},{"s":"용기","text":"떨려도 앞에 나서서 우리 부스를 알린다."}]},{"id":"S5","scene":"겨울방학이 시작됐다. 쓸 수 있는 시간이 많다.","short":"겨울방학이 시작됐을 때","opts":[{"s":"끈기","text":"한 가지를 정해 방학 끝까지 매일 한다."},{"s":"미래 준비","text":"고등학교에서 하고 싶은 것을 그려 보고 준비한다."},{"s":"친화력","text":"오랜만인 친구들을 만나고 새로운 사람도 사귄다."},{"s":"신체(예술)","text":"운동, 악기, 만들기 가운데 하나를 새로 배운다."}]},{"id":"S6","scene":"학교에서 처음 열리는 대회의 참가 신청을 받는다. 끌리지만 해 본 적은 없다.","short":"처음 열리는 대회 신청을 받을 때","opts":[{"s":"신중함","text":"일정과 조건을 꼼꼼히 따져 보고 정한다."},{"s":"미래 준비","text":"나중에 하고 싶은 일에 도움이 될지 생각해 본다."},{"s":"리더십","text":"같이 할 친구들을 모아 팀을 만든다."},{"s":"용기","text":"떨려도 일단 신청한다."}]}],"E":[{"id":"E01","a":{"s":"끈기","text":"어려운 것을 끝까지 붙들기"},"b":{"s":"배려","text":"친구 고민을 들어 주기"}},{"id":"E02","a":{"s":"배려","text":"도움이 필요한 사람 돕기"},"b":{"s":"호기심","text":"모르는 것을 파고들어 알아내기"}},{"id":"E03","a":{"s":"호기심","text":"처음 보는 것을 이것저것 살펴보기"},"b":{"s":"용기","text":"떨려도 앞에 나서 보기"}},{"id":"E04","a":{"s":"용기","text":"하고 싶은 말을 솔직하게 하기"},"b":{"s":"신중함","text":"계획을 세우고 하나씩 해내기"}},{"id":"E05","a":{"s":"신중함","text":"빠진 것 없이 꼼꼼히 챙기기"},"b":{"s":"친화력","text":"새로운 사람과 친해지기"}},{"id":"E06","a":{"s":"친화력","text":"여럿이 어울려 이야기하기"},"b":{"s":"창의력","text":"새로운 아이디어 떠올리기"}},{"id":"E07","a":{"s":"창의력","text":"내 방식대로 바꿔 보기"},"b":{"s":"유머","text":"사람들을 웃기기"}},{"id":"E08","a":{"s":"유머","text":"농담으로 분위기 띄우기"},"b":{"s":"믿음직함","text":"맡은 일을 책임지고 끝내기"}},{"id":"E09","a":{"s":"믿음직함","text":"한 약속을 꼭 지키기"},"b":{"s":"리더십","text":"사람들을 모아 일을 시작하기"}},{"id":"E10","a":{"s":"리더십","text":"여러 의견을 모아 정리하기"},"b":{"s":"미래 준비","text":"하고 싶은 미래를 상상하기"}},{"id":"E11","a":{"s":"미래 준비","text":"목표를 정하고 준비하기"},"b":{"s":"신체(예술)","text":"땀 흘리며 몸을 움직이기"}},{"id":"E12","a":{"s":"신체(예술)","text":"손으로 무언가 만들기"},"b":{"s":"끈기","text":"매일 조금씩 꾸준히 하기"}}]};
+var ST = D.strengths, SID = ST.map(function(s){return s.id;}), SM = {}, FAM = {};
+ST.forEach(function(s){ SM[s.id] = s; FAM[s.id] = s.family; });
+var ROUNDS = [
+  {key:'F', name:'요즘의 나', n:D.F.length, ask:'최근 한두 달, 얼마나 자주 그랬나요?',
+   intro:['최근 한두 달을 떠올려 봐요.', '얼마나 자주 그랬나요?'],
+   scale:['거의 없었다','가끔 있었다','자주 있었다','거의 늘 그랬다']},
+  {key:'P', name:'닮은 친구', n:D.P.length, ask:'이 친구는 나와 얼마나 닮았나요?',
+   intro:['친구를 한 명씩 소개할게요.', '나와 얼마나 닮았나요?'],
+   scale:['안 닮았다','조금 닮았다','많이 닮았다','딱 나다']},
+  {key:'S', name:'이럴 때 나는', n:D.S.length, ask:'실제로 내가 할 것 같은 행동은?',
+   intro:['학교에서 있을 법한 장면이에요.', '해야 할 것 같은 행동이 아니라, 실제로 내가 할 것 같은 행동 하나를 골라요.']},
+  {key:'E', name:'둘 중 하나', n:D.E.length, ask:'할 때 더 힘이 나는 쪽은?',
+   intro:['둘 다 좋은 일이에요. 할 때 더 힘이 나는 쪽을 골라요.', '오래 고민하지 않아도 돼요.']}
+];
+var KEY = 'sellab-gangjeom-tamheom-v1';
+var MAXLEN = 60;
+
+/* ---------- 작은 도구 ---------- */
+function el(tag, props){
+  var n = document.createElement(tag), k, v, i, c;
+  if (props) for (k in props){
+    v = props[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k === 'value') n.value = v;
+    else if (k.slice(0,2) === 'on') n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (i = 2; i < arguments.length; i++){
+    c = arguments[i];
+    if (c == null || c === false) continue;
+    if (Array.isArray(c)) c.forEach(function(x){ if (x) n.appendChild(typeof x === 'string' ? document.createTextNode(x) : x); });
+    else n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return n;
+}
+function range(n){ var a = [], i; for (i = 0; i < n; i++) a.push(i); return a; }
+function shuffle(a){ a = a.slice(); for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function mixed(n, clash){
+  var a, t, i, ok;
+  for (t = 0; t < 400; t++){
+    a = shuffle(range(n)); ok = true;
+    for (i = 1; i < n; i++) if (clash(a[i-1], a[i])){ ok = false; break; }
+    if (ok) return a;
+  }
+  return a;
+}
+function strip(t){ return t.replace(/[.。]\s*$/, ''); }
+
+/* ---------- 상태 ---------- */
+function makeOrder(){
+  return {
+    F: mixed(D.F.length, function(x, y){ return FAM[D.F[x].s] === FAM[D.F[y].s]; }),
+    P: mixed(D.P.length, function(x, y){ return FAM[D.P[x].s] === FAM[D.P[y].s]; }),
+    S: shuffle(range(D.S.length)),
+    So: D.S.map(function(s){ return shuffle(range(s.opts.length)); }),
+    E: mixed(D.E.length, function(x, y){ var a = D.E[x], b = D.E[y]; return a.a.s === b.a.s || a.a.s === b.b.s || a.b.s === b.a.s || a.b.s === b.b.s; }),
+    Ef: D.E.map(function(){ return Math.random() < 0.5; })
+  };
+}
+function fresh(){
+  var tb = {}; SID.forEach(function(id){ tb[id] = Math.random(); });
+  return {v:1, name:'', scr:'start', r:0, i:0, order:makeOrder(), ans:{F:{}, P:{}, S:{}, E:{}}, tb:tb,
+          cands:null, flat:false, picks:[], scenes:{}, peer:[], notes:{}, again:'', mail:''};
+}
+function load(){
+  try {
+    var raw = window.localStorage.getItem(KEY); if (!raw) return null;
+    var s = JSON.parse(raw);
+    if (!s || s.v !== 1 || !s.order || !s.ans) return null;
+    s.picks = (s.picks || []).filter(function(id){ return SM[id]; });
+    s.peer = (s.peer || []).filter(function(id){ return SM[id]; });
+    return s;
+  } catch (e) { return null; }
+}
+function save(){ try { window.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+var saved = load();
+var S = saved || fresh();
+var home = !!(saved && saved.scr !== 'start');   // 이어서 할 것이 있으면 첫 화면에서 묻는다
+var lock = false, timer = null;
+
+/* ---------- 채점 ---------- */
+function scores(){
+  var sc = {}; SID.forEach(function(id){ sc[id] = {f:0, p:0, c:0}; });
+  D.F.forEach(function(x){ var v = S.ans.F[x.id]; if (v != null) sc[x.s].f = v; });
+  D.P.forEach(function(x){ var v = S.ans.P[x.id]; if (v != null) sc[x.s].p = v; });
+  D.S.forEach(function(x){ var v = S.ans.S[x.id]; if (v && sc[v]) sc[v].c++; });
+  D.E.forEach(function(x){ var v = S.ans.E[x.id]; if (v && sc[v]) sc[v].c++; });
+  return sc;
+}
+function computeCands(){
+  var sc = scores();
+  var rows = SID.map(function(id){ return {id:id, t:sc[id].f + sc[id].p + sc[id].c, c:sc[id].c, p:sc[id].p, r:S.tb[id]}; });
+  rows.sort(function(a, b){ return b.t - a.t || b.c - a.c || b.p - a.p || a.r - b.r; });
+  var top = rows.slice(0, 5).map(function(r){ return r.id; });
+  S.cands = SID.filter(function(id){ return top.indexOf(id) >= 0; });
+  var fv = D.F.map(function(x){ return S.ans.F[x.id]; }), pv = D.P.map(function(x){ return S.ans.P[x.id]; });
+  S.flat = fv.every(function(v){ return v === fv[0]; }) && pv.every(function(v){ return v === pv[0]; });
+}
+function evidence(id){
+  var f = D.F.filter(function(x){ return x.s === id; })[0], fv = S.ans.F[f.id];
+  if (fv >= 2) return "'" + strip(f.text) + "'에 '" + ROUNDS[0].scale[fv] + "'고 답했어요.";
+  var p = D.P.filter(function(x){ return x.s === id; })[0], pv = S.ans.P[p.id];
+  if (pv >= 2) return "'" + p.fb + "'는 친구가 '" + ROUNDS[1].scale[pv] + "'" + (pv === 3 ? '라고' : '고') + ' 답했어요.';
+  var i, s, o, e;
+  for (i = 0; i < D.S.length; i++){ s = D.S[i]; if (S.ans.S[s.id] === id){ o = s.opts.filter(function(x){ return x.s === id; })[0]; return s.short + " '" + strip(o.text) + "'를 골랐어요."; } }
+  for (i = 0; i < D.E.length; i++){ e = D.E[i]; if (S.ans.E[e.id] === id){ o = e.a.s === id ? e.a : e.b; return "'" + o.text + "'를 할 때 더 힘이 난다고 골랐어요."; } }
+  return null;
+}
+
+/* ---------- 이동 ---------- */
+function stopTimer(){ if (timer){ window.clearTimeout(timer); timer = null; } }
+function go(scr){ stopTimer(); S.scr = scr; render(); }
+function next(){
+  var R = ROUNDS[S.r];
+  if (S.i < R.n - 1){ S.i++; }
+  else if (S.r < ROUNDS.length - 1){ S.r++; S.i = 0; S.scr = 'intro'; }
+  else { computeCands(); S.scr = 'pick'; }
+  render();
+}
+function prev(){
+  stopTimer();
+  if (S.scr === 'q'){ if (S.i > 0) S.i--; else S.scr = 'intro'; }
+  else if (S.scr === 'intro'){ if (S.r > 0){ S.r--; S.i = ROUNDS[S.r].n - 1; S.scr = 'q'; } else S.scr = 'start'; }
+  else if (S.scr === 'pick'){ S.r = ROUNDS.length - 1; S.i = ROUNDS[S.r].n - 1; S.scr = 'q'; }
+  else if (S.scr === 'mine') S.scr = 'pick';
+  else if (S.scr === 'talk') S.scr = 'mine';
+  else if (S.scr === 'rec') S.scr = 'talk';
+  else if (S.scr === 'card') S.scr = 'rec';
+  render();
+}
+function stopIndex(){
+  if (home || S.scr === 'start') return -1;
+  if (S.scr === 'intro' || S.scr === 'q') return S.r;
+  if (S.scr === 'pick' || S.scr === 'mine') return 4;
+  if (S.scr === 'card') return 6;
+  return 5;
+}
+function whereText(){
+  if (home || S.scr === 'start') return '';
+  if (S.scr === 'intro') return (S.r + 1) + '판';
+  if (S.scr === 'q') return (S.r + 1) + '판 · ' + (S.i + 1) + '/' + ROUNDS[S.r].n;
+  if (S.scr === 'pick' || S.scr === 'mine') return '내가 본 나의 강점';
+  if (S.scr === 'card') return '강점 탐험 카드';
+  return '친구가 본 나의 강점';
+}
+
+/* ---------- 화면 ---------- */
+function header(){
+  var cur = stopIndex(), names = ['1판','2판','3판','4판','내가 본 강점','친구가 본 강점'];
+  var trail = el('ol', {class:'trail', 'aria-label':'진행'});
+  names.forEach(function(nm, i){
+    var li = el('li', null, el('span', {class:'stop' + (i < cur ? ' done' : '') + (i === cur ? ' now' : ''), title:nm, 'aria-label':nm + (i === cur ? ' (지금)' : '')}));
+    if (i < names.length - 1) li.appendChild(el('span', {class:'seg' + (i < cur ? ' done' : '')}));
+    trail.appendChild(li);
+  });
+  return el('header', {class:'top'},
+    el('div', {class:'top-row'}, el('span', {class:'brand', text:'강점 탐험'}), el('span', {class:'where', 'aria-live':'polite', text:whereText()})),
+    trail);
+}
+function render(){
+  var app = document.getElementById('app'), v;
+  var r = (home || S.scr === 'start') ? 0 : (S.scr === 'intro' || S.scr === 'q') ? S.r + 1 : (S.scr === 'pick' || S.scr === 'mine') ? 5 : 6;
+  document.body.setAttribute('data-r', String(r));
+  app.textContent = '';
+  app.appendChild(header());
+  v = el('main', {class:'view'});
+  if (home) vStart(v);
+  else ({start:vStart, intro:vIntro, q:vQ, pick:vPick, mine:vMine, talk:vTalk, rec:vRec, card:vCard})[S.scr](v);
+  app.appendChild(v);
+  app.appendChild(el('p', {class:'foot', text:'SELlab 사회정서학습디자인연구소'}));
+  window.scrollTo(0, 0);
+  lock = false;
+  save();
+}
+
+function vStart(v){
+  v.appendChild(el('div', {class:'hero stack'},
+    el('p', {class:'eyebrow', text:'SELlab 강점 테스트'}),
+    el('h1', {text:'강점 탐험'}),
+    el('p', {class:'lead', text:'요즘 내가 자주 하는 것, 하면 힘이 나는 것을 찾아봐요.'})));
+  v.appendChild(el('ul', {class:'facts'},
+    el('li', {text:'시험이 아니에요. 맞는 답도 틀린 답도 없어요.'}),
+    el('li', {text:'되고 싶은 나 말고, 요즘의 나를 골라요.'}),
+    el('li', {text:'네 가지 방식으로 42번 골라요. 10분쯤 걸려요.'}),
+    el('li', {text:'내가 고른 답은 이 기기에만 남아요. 끝나면 PDF나 이메일로 가져갈 수 있어요.'})));
+  var route = el('ol', {class:'route', 'aria-label':'네 판'});
+  ROUNDS.forEach(function(R, i){ route.appendChild(el('li', null, el('b', {text:(i + 1) + '판'}), R.name)); });
+  v.appendChild(route);
+  if (home){
+    v.appendChild(el('p', {class:'notice', text:'하던 탐험이 이 기기에 남아 있어요.'}));
+    v.appendChild(el('div', {class:'stack'},
+      el('button', {class:'btn', type:'button', text:'이어서 하기', onclick:function(){ home = false; render(); }}),
+      el('button', {class:'btn ghost', type:'button', text:'처음부터 다시', onclick:askReset})));
+    return;
+  }
+  var inp = el('input', {type:'text', id:'nick', maxlength:'12', autocomplete:'off', value:S.name, placeholder:'예: 민트초코', oninput:function(){ S.name = inp.value.trim(); save(); }});
+  v.appendChild(el('label', {class:'field', for:'nick'}, '이름 또는 별명 (결과 카드에 들어가요. 안 써도 돼요.)', inp));
+  v.appendChild(el('button', {class:'btn', type:'button', text:'시작하기', onclick:function(){ S.r = 0; S.i = 0; go('intro'); }}));
+}
+
+function vIntro(v){
+  var R = ROUNDS[S.r];
+  if (S.r > 0) v.appendChild(el('p', {class:'done-note', text:S.r + '판 끝. 다음 판은 방식이 달라져요.'}));
+  v.appendChild(el('div', null, el('p', {class:'round-no', text:(S.r + 1) + '판'}), el('h2', {class:'round-name', text:R.name})));
+  v.appendChild(el('div', {class:'sheet stack'}, R.intro.map(function(t){ return el('p', {class:'lead', text:t}); })));
+  v.appendChild(el('div', {class:'row spread'},
+    el('button', {class:'btn plain', type:'button', text:'이전', onclick:prev}),
+    el('button', {class:'btn grow', type:'button', text:'시작', onclick:function(){ go('q'); }})));
+}
+
+function meter(k){ var m = el('span', {class:'meter', 'aria-hidden':'true'}); for (var i = 0; i < 4; i++) m.appendChild(el('i', {class:i <= k ? 'f' : ''})); return m; }
+function choose(box, btn, fn){
+  if (lock) return; lock = true;
+  fn(); save();
+  Array.prototype.forEach.call(box.querySelectorAll('.choice'), function(b){ b.classList.remove('on'); });
+  btn.classList.add('on'); box.classList.add('locked');
+  timer = window.setTimeout(function(){ timer = null; next(); }, 190);
+}
+function vQ(v){
+  var R = ROUNDS[S.r], box, it, cur;
+  v.appendChild(el('p', {class:'ask', text:R.ask}));
+  if (R.key === 'F' || R.key === 'P'){
+    it = D[R.key][S.order[R.key][S.i]]; cur = S.ans[R.key][it.id];
+    if (R.key === 'F') v.appendChild(el('div', {class:'sheet'}, el('p', {class:'item-text', text:it.text})));
+    else v.appendChild(el('div', {class:'sheet friend'}, el('span', {class:'avatar', 'aria-hidden':'true'}), el('p', {class:'item-text', text:it.text})));
+    box = el('div', {class:'choices', role:'group', 'aria-label':R.ask});
+    R.scale.forEach(function(lb, k){
+      var b = el('button', {class:'choice' + (cur === k ? ' on' : ''), type:'button', onclick:function(){ choose(box, b, function(){ S.ans[R.key][it.id] = k; }); }}, meter(k), el('span', {text:lb}));
+      box.appendChild(b);
+    });
+    v.appendChild(box);
+  } else if (R.key === 'S'){
+    var si = S.order.S[S.i]; it = D.S[si]; cur = S.ans.S[it.id];
+    v.appendChild(el('div', {class:'sheet'}, el('span', {class:'scene-tag', text:'장면 ' + (S.i + 1)}), el('p', {class:'item-text', text:it.scene})));
+    box = el('div', {class:'choices', role:'group', 'aria-label':R.ask});
+    S.order.So[si].forEach(function(oi){
+      var o = it.opts[oi];
+      var b = el('button', {class:'choice' + (cur === o.s ? ' on' : ''), type:'button', onclick:function(){ choose(box, b, function(){ S.ans.S[it.id] = o.s; }); }}, el('span', {text:o.text}));
+      box.appendChild(b);
+    });
+    v.appendChild(box);
+  } else {
+    var ei = S.order.E[S.i]; it = D.E[ei]; cur = S.ans.E[it.id];
+    var pair = S.order.Ef[ei] ? [it.b, it.a] : [it.a, it.b];
+    box = el('div', {class:'choices duel', role:'group', 'aria-label':R.ask});
+    pair.forEach(function(o, k){
+      var b = el('button', {class:'choice' + (cur === o.s ? ' on' : ''), type:'button', onclick:function(){ choose(box, b, function(){ S.ans.E[it.id] = o.s; }); }}, el('span', {text:o.text}));
+      box.appendChild(b);
+      if (k === 0) box.appendChild(el('p', {class:'or', 'aria-hidden':'true', text:'또는'}));
+    });
+    v.appendChild(box);
+  }
+  v.appendChild(el('div', {class:'row'}, el('button', {class:'btn plain', type:'button', text:'이전', onclick:prev})));
+}
+
+function pickCard(id, onToggle){
+  var s = SM[id], ev = evidence(id);
+  var b = el('button', {class:'pickcard', type:'button', 'aria-pressed':S.picks.indexOf(id) >= 0 ? 'true' : 'false', 'data-id':id, onclick:function(){ onToggle(id, b); }},
+    el('span', {class:'nm', text:s.id}), el('span', {class:'df', text:s.def}), ev ? el('span', {class:'ev', text:ev}) : null);
+  return b;
+}
+function vPick(v){
+  if (!S.cands) computeCands();
+  var others = SID.filter(function(id){ return S.cands.indexOf(id) < 0; });
+  var count = el('span', {class:'count', 'aria-live':'polite'}), okBtn = el('button', {class:'btn grow', type:'button', text:'이 3개로 정할게요', onclick:function(){ go('mine'); }});
+  var msg = el('p', {class:'status', 'aria-live':'polite'});
+  function sync(){ count.textContent = S.picks.length + '/3 골랐어요'; okBtn.disabled = S.picks.length !== 3; }
+  function toggle(id, b){
+    var k = S.picks.indexOf(id); msg.textContent = '';
+    if (k >= 0) S.picks.splice(k, 1);
+    else if (S.picks.length < 3) S.picks.push(id);
+    else { msg.textContent = '3개까지 고를 수 있어요. 바꾸려면 고른 것을 한 번 더 눌러 빼요.'; return; }
+    b.setAttribute('aria-pressed', S.picks.indexOf(id) >= 0 ? 'true' : 'false'); sync(); save();
+  }
+  v.appendChild(el('div', {class:'stack'},
+    el('h2', {class:'round-name', text:'내 강점 고르기'}),
+    el('p', {text:'지금까지 고른 답을 모아 강점 후보 5개를 뽑았어요.'}),
+    el('p', {class:'lead', text:'읽어 보고 가장 나다운 3개를 골라요.'})));
+  if (S.flat) v.appendChild(el('p', {class:'notice', text:'1판과 2판에서 같은 답을 계속 골랐어요. 그래서 후보는 3판과 4판에서 고른 것으로 뽑았어요. 12개를 모두 살펴보고 골라도 좋아요.'}));
+  v.appendChild(el('div', {class:'stack'}, S.cands.map(function(id){ return pickCard(id, toggle); })));
+  var more = el('details', {class:'more'}, el('summary', {text:'다른 강점 보기'}),
+    el('div', {class:'stack'}, el('p', {class:'muted', text:'후보에 없는 강점이 더 나답다면 바꿔도 돼요. 고르는 사람은 나예요.'}), others.map(function(id){ return pickCard(id, toggle); })));
+  if (S.flat || S.picks.some(function(id){ return others.indexOf(id) >= 0; })) more.open = true;
+  v.appendChild(more);
+  v.appendChild(msg);
+  v.appendChild(el('div', {class:'sticky'}, el('button', {class:'btn plain', type:'button', text:'이전', onclick:prev}), count, okBtn));
+  sync();
+}
+
+function noteBox(id, store, placeholder, label){
+  var ta = el('textarea', {id:id, rows:'2', maxlength:String(MAXLEN), placeholder:placeholder, 'aria-label':label, value:store.get() || '', oninput:function(){ store.set(ta.value); save(); }});
+  return ta;
+}
+function vMine(v){
+  v.appendChild(el('div', {class:'stack'},
+    el('p', {class:'eyebrow', text:'내가 본 나의 강점'}),
+    el('h2', {class:'round-name', text:'오늘 내가 고른 강점'}),
+    el('p', {text:(S.name ? S.name + ' 님이' : '내가') + ' 오늘 고른 강점 3개예요.'}),
+    el('p', {class:'muted', text:'강점은 정해진 이름표가 아니에요. 쓰면서 자라고, 달라지고, 새로 생겨요.'})));
+  v.appendChild(el('p', {class:'lead', text:'강점마다 그 강점을 쓴 장면을 한 줄씩 적어 봐요. 언제, 어디서, 무엇을 했나요?'}));
+  S.picks.forEach(function(id, i){
+    var s = SM[id];
+    v.appendChild(el('div', {class:'block'}, el('span', {class:'nm', text:s.id}), el('span', {text:s.def}),
+      noteBox('scene-' + i, {get:function(){ return S.scenes[id]; }, set:function(t){ S.scenes[id] = t; }}, s.scene, s.id + '을(를) 쓴 장면')));
+  });
+  v.appendChild(el('p', {class:'muted', text:'하나만 적어도 괜찮아요. 적은 글은 이 기기에만 남고, 친구에게는 말하고 싶은 만큼만 말해요.'}));
+  v.appendChild(el('div', {class:'row spread'},
+    el('button', {class:'btn plain', type:'button', text:'강점 다시 고르기', onclick:prev}),
+    el('button', {class:'btn grow', type:'button', text:'다음: 친구가 본 강점', onclick:function(){ go('talk'); }})));
+}
+
+function vTalk(v){
+  v.appendChild(el('div', {class:'stack'},
+    el('p', {class:'step', text:'친구가 본 나의 강점 ① 말로 전하기'}),
+    el('h2', {class:'round-name', text:'모둠 친구에게 말해 줘요'}),
+    el('p', {class:'lead', text:'친구마다 강점 2개를 골라 말로 전해 줘요.'}),
+    el('p', {text:'조언이나 평가보다 실제로 본 행동을 말해 주세요.'}),
+    el('p', {class:'muted', text:'떠오르지 않으면 "패스"라고 해도 돼요. 내 강점과 장면은 말하고 싶은 만큼만 말해요.'})));
+  v.appendChild(el('p', {class:'quote', text:'"나는 네가 ___할 때 ___을(를) 봤어."'}));
+  v.appendChild(el('h3', {text:'강점 12개'}));
+  v.appendChild(el('div', {class:'stack'}, ST.map(function(s){
+    return el('details', {class:'card'}, el('summary', null, el('b', {text:s.id}), s.def), el('ul', null, s.looks.map(function(t){ return el('li', {text:t}); })));
+  })));
+  v.appendChild(el('div', {class:'row spread'},
+    el('button', {class:'btn plain', type:'button', text:'이전', onclick:prev}),
+    el('button', {class:'btn grow', type:'button', text:'친구들 말을 다 들었어요', onclick:function(){ go('rec'); }})));
+}
+
+function vRec(v){
+  var chips = el('div', {class:'chips', role:'group', 'aria-label':'친구가 말해 준 강점'}), notes = el('div', {class:'stack'}), msg = el('p', {class:'status', 'aria-live':'polite'});
+  function drawNotes(){
+    notes.textContent = '';
+    S.peer.forEach(function(id, i){
+      notes.appendChild(el('div', {class:'block'}, el('span', {class:'nm', text:id}),
+        noteBox('peer-' + i, {get:function(){ return S.notes[id]; }, set:function(t){ S.notes[id] = t; }}, '친구가 말해 준 장면이나 말을 적어요', id + '에 대해 친구가 말해 준 것')));
+    });
+  }
+  SID.forEach(function(id){
+    var c = el('button', {class:'chip', type:'button', 'aria-pressed':S.peer.indexOf(id) >= 0 ? 'true' : 'false', text:id, onclick:function(){
+      var k = S.peer.indexOf(id); msg.textContent = '';
+      if (k >= 0) S.peer.splice(k, 1);
+      else if (S.peer.length < 3) S.peer.push(id);
+      else { msg.textContent = '3개까지 기록할 수 있어요. 바꾸려면 고른 것을 한 번 더 눌러 빼요.'; return; }
+      c.setAttribute('aria-pressed', S.peer.indexOf(id) >= 0 ? 'true' : 'false'); drawNotes(); save();
+    }});
+    chips.appendChild(c);
+  });
+  v.appendChild(el('div', {class:'stack'},
+    el('p', {class:'step', text:'친구가 본 나의 강점 ② 기록하기'}),
+    el('h2', {class:'round-name', text:'마음에 가까운 것을 기록해요'}),
+    el('p', {class:'lead', text:"친구들이 말해 준 강점 가운데 '나와 가깝다'고 느낀 것을 골라요."}),
+    el('p', {class:'muted', text:'3개까지 고를 수 있어요.'})));
+  v.appendChild(chips); v.appendChild(msg); v.appendChild(notes);
+  v.appendChild(el('p', {class:'muted', text:'다르게 나오는 게 보통이에요. 친구가 말하지 않은 강점은 없는 게 아니라 아직 안 보인 거예요.'}));
+  v.appendChild(el('div', {class:'row spread'},
+    el('button', {class:'btn plain', type:'button', text:'이전', onclick:prev}),
+    el('button', {class:'btn grow', type:'button', text:'내 강점 카드 보기', onclick:function(){ go('card'); }})));
+  drawNotes();
+}
+
+function groups(){
+  return {
+    both: S.picks.filter(function(id){ return S.peer.indexOf(id) >= 0; }),
+    mine: S.picks.filter(function(id){ return S.peer.indexOf(id) < 0; }),
+    friend: S.peer.filter(function(id){ return S.picks.indexOf(id) < 0; })
+  };
+}
+function today(){ var d = new Date(); return d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate() + '.'; }
+function vCard(v){
+  var g = groups(), status = el('p', {class:'status', 'aria-live':'polite'}), preview = el('div', {class:'stack'});
+  var card = el('div', {class:'final'});
+  card.appendChild(el('div', {class:'final-head'}, el('h2', {text:(S.name ? S.name + '의 ' : '나의 ') + '강점 탐험 카드'}), el('p', {text:today() + ' 오늘 내가 고른 강점'})));
+  var dl1 = el('dl');
+  S.picks.forEach(function(id){
+    dl1.appendChild(el('dt', {text:id}));
+    dl1.appendChild(el('dd', {text:SM[id].def}));
+    if ((S.scenes[id] || '').trim()) dl1.appendChild(el('dd', {class:'said', text:'쓴 장면: ' + S.scenes[id].trim()}));
+  });
+  card.appendChild(el('div', {class:'final-sec'}, el('h3', {text:'내가 본 나의 강점'}), dl1));
+  var sec2 = el('div', {class:'final-sec'}, el('h3', {text:'친구가 본 나의 강점'}));
+  if (S.peer.length){
+    var dl2 = el('dl');
+    S.peer.forEach(function(id){
+      dl2.appendChild(el('dt', {text:id}));
+      if ((S.notes[id] || '').trim()) dl2.appendChild(el('dd', {class:'said', text:'친구의 말: ' + S.notes[id].trim()}));
+    });
+    sec2.appendChild(dl2);
+  } else sec2.appendChild(el('p', {class:'muted', text:'아직 기록하지 않았어요. [이전]으로 돌아가 기록할 수 있어요.'}));
+  card.appendChild(sec2);
+  if (S.peer.length){
+    var sec3 = el('div', {class:'final-sec'}, el('h3', {text:'나란히 보기'}));
+    [['나도 친구도 본 강점', g.both], ['나만 고른 강점', g.mine], ['친구가 알려 준 강점', g.friend]].forEach(function(p){
+      if (!p[1].length) return;
+      sec3.appendChild(el('div', {class:'row'}, el('span', {class:'muted', text:p[0]}), el('span', {class:'tags'}, p[1].map(function(id){ return el('span', {class:'tag', text:id}); }))));
+    });
+    card.appendChild(sec3);
+  }
+  var again = el('input', {type:'text', id:'again', maxlength:String(MAXLEN), autocomplete:'off', value:S.again, placeholder:'예: 동아리 발표를 준비할 때', oninput:function(){ S.again = again.value; save(); }});
+  card.appendChild(el('div', {class:'final-sec'}, el('label', {class:'field', for:'again'}, el('h3', {text:'이 강점을 한 번 더 쓰고 싶은 곳'}), again)));
+  v.appendChild(card);
+
+  var mail = el('input', {type:'email', id:'mailto', autocomplete:'email', inputmode:'email', value:S.mail, placeholder:'받는 이메일 주소 (안 써도 돼요)', 'aria-label':'받는 이메일 주소', oninput:function(){ S.mail = mail.value.trim(); save(); }});
+  var mailBtn = el('a', {class:'btn ghost', href:'mailto:', text:'이메일로 보내기', onclick:function(){ mailBtn.setAttribute('href', mailHref()); status.textContent = '메일 앱이 열리지 않으면 [내용 복사]를 눌러 붙여 넣어요.'; }});
+  var shareBtn = el('button', {class:'btn ghost', type:'button', text:'공유하기', hidden:true, onclick:function(){ exportPdf('share', status, preview); }});
+  if (canShareFiles()) shareBtn.hidden = false;
+  v.appendChild(el('div', {class:'stack'},
+    el('p', {class:'muted', text:'내가 고른 답은 이 기기에만 남아요. 가져가려면 아래에서 저장하거나 보내요.'}),
+    el('button', {class:'btn', type:'button', text:'PDF로 저장', onclick:function(){ exportPdf('save', status, preview); }}),
+    mail, mailBtn, shareBtn,
+    el('button', {class:'btn ghost', type:'button', text:'내용 복사', onclick:function(){ copyText(status); }}),
+    el('button', {class:'btn plain', type:'button', text:'카드 이미지로 보기', onclick:function(){ exportPdf('image', status, preview); }}),
+    status, preview));
+  v.appendChild(el('div', {class:'row spread'},
+    el('button', {class:'btn plain', type:'button', text:'이전', onclick:prev}),
+    el('button', {class:'btn plain', type:'button', text:'처음부터 다시', onclick:askReset})));
+}
+
+/* ---------- 가져가기 ---------- */
+function summaryText(){
+  var g = groups(), L = [];
+  L.push('[강점 탐험] ' + (S.name ? S.name + '의 ' : '나의 ') + '강점 탐험 카드 (' + today() + ')');
+  L.push(''); L.push('■ 내가 본 나의 강점');
+  S.picks.forEach(function(id, i){
+    L.push((i + 1) + '. ' + id + ' - ' + SM[id].def);
+    if ((S.scenes[id] || '').trim()) L.push('   쓴 장면: ' + S.scenes[id].trim());
+  });
+  L.push(''); L.push('■ 친구가 본 나의 강점');
+  if (S.peer.length) S.peer.forEach(function(id){ L.push('- ' + id + ((S.notes[id] || '').trim() ? ': ' + S.notes[id].trim() : '')); });
+  else L.push('- (기록하지 않음)');
+  if (S.peer.length){
+    L.push('');
+    if (g.both.length) L.push('나도 친구도 본 강점: ' + g.both.join(', '));
+    if (g.friend.length) L.push('친구가 알려 준 강점: ' + g.friend.join(', '));
+  }
+  if ((S.again || '').trim()){ L.push(''); L.push('■ 이 강점을 한 번 더 쓰고 싶은 곳: ' + S.again.trim()); }
+  L.push(''); L.push('오늘 내가 고른 강점이에요. 강점은 쓰면서 자라고 달라져요.'); L.push('SELlab 사회정서학습디자인연구소');
+  return L.join('\n');
+}
+function mailHref(){
+  return 'mailto:' + encodeURIComponent(S.mail || '') + '?subject=' + encodeURIComponent('[강점 탐험] ' + (S.name ? S.name + '의 ' : '나의 ') + '강점 카드') + '&body=' + encodeURIComponent(summaryText());
+}
+function copyText(status){
+  var t = summaryText();
+  function fallback(){
+    var ta = el('textarea', {value:t, readonly:true, style:'position:fixed;left:-9999px;top:0', 'aria-hidden':'true'});
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    status.textContent = ok ? '복사했어요. 메모나 메일에 붙여 넣어요.' : '복사하지 못했어요. [카드 이미지로 보기]를 써 보세요.';
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ status.textContent = '복사했어요. 메모나 메일에 붙여 넣어요.'; }, fallback);
+  else fallback();
+}
+function wrapLines(ctx, text, maxW, maxLines){
+  var chars = Array.from(String(text).replace(/\s+/g, ' ').trim()), lines = [], line = '', i, t, last;
+  for (i = 0; i < chars.length; i++){
+    t = line + chars[i];
+    if (line && ctx.measureText(t).width > maxW){
+      lines.push(line);
+      if (lines.length === maxLines) break;
+      line = chars[i] === ' ' ? '' : chars[i];
+    } else line = t;
+  }
+  if (lines.length < maxLines){ if (line) lines.push(line); }
+  else if (i < chars.length){ last = lines[maxLines - 1]; while (last && ctx.measureText(last + '…').width > maxW) last = last.slice(0, -1); lines[maxLines - 1] = last + '…'; }
+  return lines;
+}
+function drawCard(){
+  var W = 1240, H = 1754, M = 90, TOP = 300, BOTTOM = H - 170;
+  var DISP = "'Jua','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif", BODY = "'Gowun Dodum','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif";
+  var INK = '#1e2440', INK2 = '#565c78', BRAND = '#5b2d9e', LINE = '#d5dbea', g = groups(), y = 60;
+  /* 1) 내용만 긴 종이에 먼저 그린다 */
+  var cc = document.createElement('canvas'); cc.width = W; cc.height = 2800;
+  var x = cc.getContext('2d');
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, cc.height); x.textBaseline = 'alphabetic';
+  function title(t){ x.fillStyle = BRAND; x.font = '44px ' + DISP; x.fillText(t, M, y); y += 18; x.fillStyle = LINE; x.fillRect(M, y, W - 2 * M, 3); y += 58; }
+  function para(t, font, color, indent, maxLines, lh){
+    x.font = font; x.fillStyle = color;
+    wrapLines(x, t, W - 2 * M - indent, maxLines).forEach(function(ln){ x.fillText(ln, M + indent, y); y += lh; });
+  }
+  title('내가 본 나의 강점');
+  S.picks.forEach(function(id, i){
+    x.fillStyle = BRAND; x.beginPath(); x.arc(M + 26, y - 16, 26, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#ffffff'; x.font = '32px ' + DISP; x.textAlign = 'center'; x.fillText(String(i + 1), M + 26, y - 5); x.textAlign = 'left';
+    x.fillStyle = INK; x.font = '48px ' + DISP; x.fillText(id, M + 72, y);
+    var nameW = x.measureText(id).width;
+    x.fillStyle = INK2; x.font = '30px ' + BODY; x.fillText(SM[id].def, M + 72 + nameW + 24, y - 3);
+    y += 52;
+    var sc = (S.scenes[id] || '').trim();
+    if (sc) para('쓴 장면: ' + sc, '32px ' + BODY, INK, 72, 3, 46);
+    y += 30;
+  });
+  y += 14;
+  title('친구가 본 나의 강점');
+  if (S.peer.length) S.peer.forEach(function(id){
+    x.fillStyle = BRAND; x.fillRect(M + 18, y - 34, 16, 40);
+    x.fillStyle = INK; x.font = '44px ' + DISP; x.fillText(id, M + 72, y);
+    y += 50;
+    var nt = (S.notes[id] || '').trim();
+    if (nt) para('친구의 말: ' + nt, '32px ' + BODY, INK, 72, 3, 46);
+    y += 26;
+  });
+  else { para('기록하지 않았어요.', '32px ' + BODY, INK2, 0, 1, 46); y += 20; }
+  if (S.peer.length && (g.both.length || g.friend.length)){
+    y += 10;
+    if (g.both.length) para('나도 친구도 본 강점: ' + g.both.join(', '), '34px ' + BODY, INK, 0, 2, 50);
+    if (g.friend.length) para('친구가 알려 준 강점: ' + g.friend.join(', '), '34px ' + BODY, INK, 0, 2, 50);
+  }
+  if ((S.again || '').trim()){
+    y += 34; title('이 강점을 한 번 더 쓰고 싶은 곳');
+    para(S.again.trim(), '34px ' + BODY, INK, 0, 3, 50);
+  }
+  var used = y;
+  /* 2) A4 한 쪽에 머리, 내용, 꼬리를 놓는다. 내용이 길면 줄인다 */
+  var c = document.createElement('canvas'); c.width = W; c.height = H;
+  var m = c.getContext('2d'), k = Math.min(1, (BOTTOM - TOP) / used);
+  m.fillStyle = '#ffffff'; m.fillRect(0, 0, W, H);
+  m.fillStyle = BRAND; m.fillRect(0, 0, W, 250);
+  m.fillStyle = '#ffffff'; m.textBaseline = 'alphabetic';
+  m.font = '84px ' + DISP; m.fillText('강점 탐험', M, 130);
+  m.font = '34px ' + BODY; m.fillText((S.name ? S.name + '의 ' : '나의 ') + '강점 탐험 카드', M, 195);
+  m.textAlign = 'right'; m.fillText(today(), W - M, 195); m.textAlign = 'left';
+  m.drawImage(cc, 0, 0, W, used, (W - W * k) / 2, TOP - 20, W * k, used * k);
+  m.fillStyle = LINE; m.fillRect(M, H - 150, W - 2 * M, 3);
+  m.fillStyle = INK2; m.font = '28px ' + BODY;
+  m.fillText('오늘 내가 고른 강점이에요. 강점은 쓰면서 자라고 달라져요.', M, H - 96);
+  m.textAlign = 'right'; m.fillText('SELlab 사회정서학습디자인연구소', W - M, H - 52); m.textAlign = 'left';
+  return c;
+}
+function buildPdf(jpeg, w, h){
+  var PW = 595.28, PH = 841.89, parts = [], offs = [], len = 0;
+  function bytes(s){ var u = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; }
+  function put(u){ parts.push(u); len += u.length; }
+  function obj(n, body){ offs[n] = len; put(bytes(n + ' 0 obj\n' + body + '\nendobj\n')); }
+  put(bytes('%PDF-1.4\n')); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+  offs[4] = len;
+  put(bytes('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n'));
+  put(jpeg); put(bytes('\nendstream\nendobj\n'));
+  var cs = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q';
+  obj(5, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream');
+  var xref = len, t = 'xref\n0 6\n0000000000 65535 f \n', i;
+  for (i = 1; i <= 5; i++) t += ('0000000000' + offs[i]).slice(-10) + ' 00000 n \n';
+  t += 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+  put(bytes(t));
+  var out = new Uint8Array(len), p = 0;
+  parts.forEach(function(u){ out.set(u, p); p += u.length; });
+  return out;
+}
+function dataUrlBytes(url){ var b = atob(url.split(',')[1]), u = new Uint8Array(b.length), i; for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function canShareFiles(){
+  try {
+    if (!navigator.canShare || !navigator.share || typeof File !== 'function') return false;
+    return navigator.canShare({files:[new File([new Uint8Array(1)], 'a.pdf', {type:'application/pdf'})]});
+  } catch (e) { return false; }
+}
+var claudeDl = null;   // Claude 안에서 미리 볼 때만 쓰는 저장 통로
+try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(function(d){ claudeDl = d; }, function(){}); } catch (e) {}
+function exportPdf(mode, status, preview){
+  var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+  var wait = new Promise(function(res){ window.setTimeout(res, 1500); });
+  status.textContent = '카드를 만드는 중이에요.';
+  Promise.race([fontsReady, wait]).then(function(){
+    var c = drawCard(), url = c.toDataURL('image/jpeg', 0.92);
+    if (mode === 'image'){
+      preview.textContent = '';
+      preview.appendChild(el('img', {class:'preview', src:url, alt:'강점 탐험 카드'}));
+      status.textContent = '이미지를 길게 눌러 저장할 수 있어요.';
+      return;
+    }
+    var pdf = buildPdf(dataUrlBytes(url), c.width, c.height), fname = '강점탐험_' + (S.name || '나') + '.pdf';
+    var blob = new Blob([pdf], {type:'application/pdf'});
+    if (mode === 'share'){
+      var file = new File([blob], fname, {type:'application/pdf'});
+      return navigator.share({files:[file], title:'강점 탐험 카드'}).then(function(){ status.textContent = '공유 창을 열었어요.'; }, function(){ status.textContent = '공유를 마치지 않았어요.'; });
+    }
+    if (claudeDl){
+      return claudeDl.save({filename:fname, data:blob}).then(function(){ status.textContent = 'PDF를 저장했어요.'; },
+        function(e){ status.textContent = (e && e.code === 'declined') ? '저장을 취소했어요.' : '여기서는 저장할 수 없어요. [카드 이미지로 보기]를 써 보세요.'; });
+    }
+    var a = el('a', {href:URL.createObjectURL(blob), download:fname, style:'display:none'});
+    document.body.appendChild(a); a.click();
+    window.setTimeout(function(){ URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 4000);
+    status.textContent = 'PDF 저장을 시작했어요. 저장되지 않으면 [카드 이미지로 보기]를 써 보세요.';
+  }).catch(function(){ status.textContent = '카드를 만들지 못했어요. [내용 복사]를 써 보세요.'; });
+}
+
+/* ---------- 처음부터 다시 ---------- */
+function askReset(){
+  var veil = el('div', {class:'veil', role:'dialog', 'aria-modal':'true', 'aria-labelledby':'reset-title'});
+  function close(){ document.body.removeChild(veil); }
+  veil.appendChild(el('div', {class:'dialog'},
+    el('h2', {id:'reset-title', text:'처음부터 다시 할까요?'}),
+    el('p', {text:'지금까지 고른 답과 적은 글이 이 기기에서 지워져요.'}),
+    el('div', {class:'row'},
+      el('button', {class:'btn ghost grow', type:'button', text:'그대로 두기', onclick:close}),
+      el('button', {class:'btn grow', type:'button', text:'지우고 다시', onclick:function(){
+        try { window.localStorage.removeItem(KEY); } catch (e) {}
+        S = fresh(); home = false; close(); render();
+      }}))));
+  document.body.appendChild(veil);
+  veil.querySelector('button').focus();
+}
+
+window.__strength = {scores:scores, state:function(){ return S; }};
+render();
+})();
+</script>
+</body>
+</html>
