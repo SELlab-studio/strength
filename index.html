@@ -153,7 +153,7 @@ details.card ul{margin:8px 0 2px;padding-left:20px;color:var(--ink2);font-size:1
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{font-family:var(--font-display);font-size:15px;border-radius:16px;padding:2px 12px;background:var(--brand-soft);color:var(--brand)}
 .status{min-height:1.5em;font-size:15px;color:var(--brand)}
-.preview{max-width:100%;border:1px solid var(--line);border-radius:10px}
+.preview{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;-webkit-touch-callout:default}
 .foot{font-size:13px;color:var(--ink2);text-align:center;padding:4px 16px 20px}
 
 /* 확인 창 */
@@ -357,7 +357,7 @@ function vStart(v){
     el('li', {text:'시험이 아니에요. 맞는 답도 틀린 답도 없어요.'}),
     el('li', {text:'되고 싶은 나 말고, 요즘의 나를 골라요.'}),
     el('li', {text:'네 가지 방식으로 42번 골라요. 10분쯤 걸려요.'}),
-    el('li', {text:'내가 고른 답은 이 기기에만 남아요. 끝나면 PDF나 이메일로 가져갈 수 있어요.'})));
+    el('li', {text:'내가 고른 답은 이 기기에만 남아요. 끝나면 이미지나 이메일로 가져갈 수 있어요.'})));
   var route = el('ol', {class:'route', 'aria-label':'네 판'});
   ROUNDS.forEach(function(R, i){ route.appendChild(el('li', null, el('b', {text:(i + 1) + '판'}), R.name)); });
   v.appendChild(route);
@@ -587,11 +587,11 @@ function vCard(v){
   try { if (document.fonts && document.fonts.load){ document.fonts.load("20px Jua"); document.fonts.load("20px 'Gowun Dodum'"); } } catch (e) {}
   v.appendChild(el('div', {class:'stack'},
     el('p', {class:'muted', text:'내가 고른 답은 이 기기에만 남아요. 가져가려면 아래에서 저장하거나 보내요.'}),
-    el('button', {class:'btn', type:'button', text:'PDF로 저장', onclick:function(){ savePdf(status); }}),
-    el('button', {class:'btn ghost', type:'button', text:'이메일로 보내기', onclick:function(){ sendMail(status, mailHelp); }}),
+    el('button', {class:'btn', type:'button', text:'이미지로 저장', onclick:function(){ saveImage(status, preview); }}),
+    el('button', {class:'btn ghost', type:'button', text:'이메일로 보내기', onclick:function(){ sendMail(status, mailHelp, preview); }}),
     mailHelp,
     el('button', {class:'btn ghost', type:'button', text:'내용 복사', onclick:function(){ copyText(status); }}),
-    el('button', {class:'btn plain', type:'button', text:'카드 이미지로 보기', onclick:function(){ showImage(status, preview); }}),
+    el('button', {class:'btn plain', type:'button', text:'PDF로 저장', onclick:function(){ savePdf(status); }}),
     status, preview));
   v.appendChild(el('div', {class:'row spread'},
     el('button', {class:'btn plain', type:'button', text:'이전', onclick:prev}),
@@ -632,7 +632,7 @@ function copyText(status){
     document.body.appendChild(ta); ta.select();
     var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
-    status.textContent = ok ? '복사했어요. 메모나 메일에 붙여 넣어요.' : '복사하지 못했어요. [카드 이미지로 보기]를 써 보세요.';
+    status.textContent = ok ? '복사했어요. 메모나 메일에 붙여 넣어요.' : '복사하지 못했어요. [이미지로 저장]을 써 보세요.';
   }
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ status.textContent = '복사했어요. 메모나 메일에 붙여 넣어요.'; }, fallback);
   else fallback();
@@ -736,62 +736,99 @@ function buildPdf(jpeg, w, h){
   return out;
 }
 function dataUrlBytes(url){ var b = atob(url.split(',')[1]), u = new Uint8Array(b.length), i; for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+/* 가져가기의 기본은 이미지(JPEG)다. PDF는 기기에 따라 저장되지 않는 일이 있어 맨 아래 보조 버튼으로만 둔다.
+   저장이 막힌 기기에서도 가져갈 수 있도록, 카드 그림을 화면에 함께 띄워 길게 눌러 저장할 수 있게 한다. */
 function canShareFiles(){
   try {
     if (!navigator.canShare || !navigator.share || typeof File !== 'function') return false;
-    return navigator.canShare({files:[new File([new Uint8Array(1)], 'a.pdf', {type:'application/pdf'})]});
+    return navigator.canShare({files:[new File([new Uint8Array(1)], 'a.jpg', {type:'image/jpeg'})]});
   } catch (e) { return false; }
+}
+/* 아이폰·아이패드는 내려받은 파일이 사진 앱이 아니라 파일 앱으로 간다. 그래서 공유 창의 [이미지 저장]을 쓴다. */
+function isIOS(){
+  var ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 var claudeDl = null;   // Claude 안에서 미리 볼 때만 쓰는 저장 통로
 try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(function(d){ claudeDl = d; }, function(){}); } catch (e) {}
+function fileBase(){ return '강점탐험_' + String(S.name || '나').replace(/[\\\/:*?"<>|\s]+/g, '_'); }
 function makeCard(){
   var c = drawCard(), url = c.toDataURL('image/jpeg', 0.92);
-  var pdf = buildPdf(dataUrlBytes(url), c.width, c.height);
-  return {url:url, fname:'강점탐험_' + (S.name || '나') + '.pdf', blob:new Blob([pdf], {type:'application/pdf'})};
+  return {url:url, w:c.width, h:c.height, fname:fileBase() + '.jpg', blob:new Blob([dataUrlBytes(url)], {type:'image/jpeg'})};
 }
 function tryCard(status){
   try { return makeCard(); } catch (e) { status.textContent = '카드를 만들지 못했어요. [내용 복사]를 써 보세요.'; return null; }
 }
-function savePdf(status){
+function download(blob, fname){
+  var a = el('a', {href:URL.createObjectURL(blob), download:fname, style:'display:none'});
+  document.body.appendChild(a); a.click();
+  /* 기기가 저장할지 묻는 동안 주소가 사라지지 않게 넉넉히 둔다 */
+  window.setTimeout(function(){ URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 60000);
+}
+function showCard(preview, card){
+  preview.textContent = '';
+  preview.appendChild(el('p', {class:'notice', text:'저장되지 않았다면 아래 카드 그림을 길게 눌러 저장해요. 그래도 안 되면 화면을 캡처해요.'}));
+  preview.appendChild(el('img', {class:'preview', src:card.url, width:card.w, height:card.h, alt:'강점 탐험 카드 그림'}));
+}
+function reveal(node){
+  try { window.setTimeout(function(){ node.scrollIntoView({block:'center', behavior:'smooth'}); }, 60); } catch (e) {}
+}
+function saveImage(status, preview){
   var card = tryCard(status); if (!card) return;
+  showCard(preview, card);
   if (claudeDl){
-    claudeDl.save({filename:card.fname, data:card.blob}).then(function(){ status.textContent = 'PDF를 저장했어요.'; },
-      function(e){ status.textContent = (e && e.code === 'declined') ? '저장을 취소했어요.' : '여기서는 저장할 수 없어요. [카드 이미지로 보기]를 써 보세요.'; });
+    claudeDl.save({filename:card.fname, data:card.blob}).then(function(){ status.textContent = '이미지를 저장했어요.'; },
+      function(e){ status.textContent = (e && e.code === 'declined') ? '저장을 취소했어요.' : '여기서는 저장할 수 없어요. 아래 카드 그림을 길게 눌러 저장해요.'; });
+    reveal(status); return;
+  }
+  if (isIOS() && canShareFiles()){
+    status.textContent = '공유 창이 열리면 [이미지 저장]을 골라요.';
+    navigator.share({files:[new File([card.blob], card.fname, {type:'image/jpeg'})]}).then(
+      function(){ status.textContent = '카드를 넘겼어요. [이미지 저장]을 골랐다면 사진 앱에 있어요.'; reveal(status); },
+      function(e){
+        if (e && e.name === 'AbortError') status.textContent = '저장을 취소했어요.';
+        else { download(card.blob, card.fname); status.textContent = '이미지 저장을 시작했어요.'; }
+        reveal(status);
+      });
     return;
   }
-  var a = el('a', {href:URL.createObjectURL(card.blob), download:card.fname, style:'display:none'});
-  document.body.appendChild(a); a.click();
-  window.setTimeout(function(){ URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 4000);
-  status.textContent = 'PDF 저장을 시작했어요. 저장되지 않으면 [카드 이미지로 보기]를 써 보세요.';
+  download(card.blob, card.fname);
+  status.textContent = '이미지 저장을 시작했어요.';
+  reveal(status);
 }
-function showImage(status, preview){
+function savePdf(status){
   var card = tryCard(status); if (!card) return;
-  preview.textContent = '';
-  preview.appendChild(el('img', {class:'preview', src:card.url, alt:'강점 탐험 카드'}));
-  status.textContent = '이미지를 길게 눌러 저장할 수 있어요.';
+  var fname = fileBase() + '.pdf', blob = new Blob([buildPdf(dataUrlBytes(card.url), card.w, card.h)], {type:'application/pdf'});
+  if (claudeDl){
+    claudeDl.save({filename:fname, data:blob}).then(function(){ status.textContent = 'PDF를 저장했어요.'; },
+      function(e){ status.textContent = (e && e.code === 'declined') ? '저장을 취소했어요.' : '여기서는 저장할 수 없어요. [이미지로 저장]을 써 보세요.'; });
+    return;
+  }
+  download(blob, fname);
+  status.textContent = 'PDF 저장을 시작했어요. 저장되지 않으면 [이미지로 저장]을 써 보세요.';
 }
-/* 이메일: 카드 PDF를 붙여서 보낸다. 웹 페이지는 메일에 파일을 직접 붙일 수 없어서 기기의 공유 창을 거친다.
-   공유 창이 없는 기기에서는 PDF 저장 → 메일 앱 열기 두 단계로 안내한다. */
-function sendMail(status, help){
+/* 이메일: 카드 이미지를 붙여서 보낸다. 웹 페이지는 메일에 파일을 직접 붙일 수 없어서 기기의 공유 창을 거친다.
+   공유 창이 없는 기기에서는 이미지 저장 → 메일 앱 열기 두 단계로 안내한다. */
+function sendMail(status, help, preview){
   var card = tryCard(status); if (!card) return;
   if (canShareFiles()){
     help.hidden = true;
-    status.textContent = '공유 창이 열리면 메일 앱을 골라요. 강점 카드가 첨부돼요.';
-    navigator.share({files:[new File([card.blob], card.fname, {type:'application/pdf'})], title:mailSubject(), text:'강점 탐험 카드를 보냅니다.'}).then(
+    status.textContent = '공유 창이 열리면 메일 앱을 골라요. 강점 카드 이미지가 첨부돼요.';
+    navigator.share({files:[new File([card.blob], card.fname, {type:'image/jpeg'})], title:mailSubject(), text:'강점 탐험 카드를 보냅니다.'}).then(
       function(){ status.textContent = '카드를 넘겼어요. 메일이 갔는지는 메일 앱에서 확인해요.'; },
-      function(e){ if (e && e.name === 'AbortError') status.textContent = '보내기를 취소했어요.'; else mailSteps(status, help); });
+      function(e){ if (e && e.name === 'AbortError') status.textContent = '보내기를 취소했어요.'; else mailSteps(status, help, preview); });
     return;
   }
-  mailSteps(status, help);
+  mailSteps(status, help, preview);
 }
-function mailSteps(status, help){
+function mailSteps(status, help, preview){
   var link = el('a', {class:'btn ghost', href:mailHref(), text:'② 메일 앱 열기', onclick:function(){
     link.setAttribute('href', mailHref());
-    status.textContent = '열린 메일에 방금 저장한 PDF를 첨부해요. 본문에는 카드 내용이 글로 들어 있어요.';
+    status.textContent = '열린 메일에 방금 저장한 이미지를 첨부해요. 본문에는 카드 내용이 글로 들어 있어요.';
   }});
   help.textContent = ''; help.hidden = false; status.textContent = '';
   help.appendChild(el('p', {class:'notice', text:'이 기기에서는 카드를 메일에 바로 붙일 수 없어요. 아래 두 단계를 차례로 해요.'}));
-  help.appendChild(el('button', {class:'btn ghost', type:'button', text:'① 강점 카드 PDF 저장', onclick:function(){ savePdf(status); }}));
+  help.appendChild(el('button', {class:'btn ghost', type:'button', text:'① 강점 카드 이미지 저장', onclick:function(){ saveImage(status, preview); }}));
   help.appendChild(link);
 }
 
