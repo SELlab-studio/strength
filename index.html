@@ -591,7 +591,6 @@ function vCard(v){
     el('button', {class:'btn ghost', type:'button', text:'이메일로 보내기', onclick:function(){ sendMail(status, mailHelp, preview); }}),
     mailHelp,
     el('button', {class:'btn ghost', type:'button', text:'내용 복사', onclick:function(){ copyText(status); }}),
-    el('button', {class:'btn plain', type:'button', text:'PDF로 저장', onclick:function(){ savePdf(status); }}),
     status, preview));
   v.appendChild(el('div', {class:'row spread'},
     el('button', {class:'btn plain', type:'button', text:'이전', onclick:prev}),
@@ -713,30 +712,8 @@ function drawCard(){
   m.textAlign = 'right'; m.fillText('SELlab 사회정서학습디자인연구소', W - M, H - 52); m.textAlign = 'left';
   return c;
 }
-function buildPdf(jpeg, w, h){
-  var PW = 595.28, PH = 841.89, parts = [], offs = [], len = 0;
-  function bytes(s){ var u = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; }
-  function put(u){ parts.push(u); len += u.length; }
-  function obj(n, body){ offs[n] = len; put(bytes(n + ' 0 obj\n' + body + '\nendobj\n')); }
-  put(bytes('%PDF-1.4\n')); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
-  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
-  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
-  offs[4] = len;
-  put(bytes('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n'));
-  put(jpeg); put(bytes('\nendstream\nendobj\n'));
-  var cs = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q';
-  obj(5, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream');
-  var xref = len, t = 'xref\n0 6\n0000000000 65535 f \n', i;
-  for (i = 1; i <= 5; i++) t += ('0000000000' + offs[i]).slice(-10) + ' 00000 n \n';
-  t += 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
-  put(bytes(t));
-  var out = new Uint8Array(len), p = 0;
-  parts.forEach(function(u){ out.set(u, p); p += u.length; });
-  return out;
-}
 function dataUrlBytes(url){ var b = atob(url.split(',')[1]), u = new Uint8Array(b.length), i; for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
-/* 가져가기의 기본은 이미지(JPEG)다. PDF는 기기에 따라 저장되지 않는 일이 있어 맨 아래 보조 버튼으로만 둔다.
+/* 카드는 이미지(JPEG)로 가져간다. PDF는 기기에 따라 저장되지 않는 일이 있어 쓰지 않는다.
    저장이 막힌 기기에서도 가져갈 수 있도록, 카드 그림을 화면에 함께 띄워 길게 눌러 저장할 수 있게 한다. */
 function canShareFiles(){
   try {
@@ -795,17 +772,6 @@ function saveImage(status, preview){
   download(card.blob, card.fname);
   status.textContent = '이미지 저장을 시작했어요.';
   reveal(status);
-}
-function savePdf(status){
-  var card = tryCard(status); if (!card) return;
-  var fname = fileBase() + '.pdf', blob = new Blob([buildPdf(dataUrlBytes(card.url), card.w, card.h)], {type:'application/pdf'});
-  if (claudeDl){
-    claudeDl.save({filename:fname, data:blob}).then(function(){ status.textContent = 'PDF를 저장했어요.'; },
-      function(e){ status.textContent = (e && e.code === 'declined') ? '저장을 취소했어요.' : '여기서는 저장할 수 없어요. [이미지로 저장]을 써 보세요.'; });
-    return;
-  }
-  download(blob, fname);
-  status.textContent = 'PDF 저장을 시작했어요. 저장되지 않으면 [이미지로 저장]을 써 보세요.';
 }
 /* 이메일: 카드 이미지를 붙여서 보낸다. 웹 페이지는 메일에 파일을 직접 붙일 수 없어서 기기의 공유 창을 거친다.
    공유 창이 없는 기기에서는 이미지 저장 → 메일 앱 열기 두 단계로 안내한다. */
